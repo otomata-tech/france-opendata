@@ -41,6 +41,7 @@
 - CtisClient        : CTIS, registre européen des essais (portail public de l'EMA) — sans clé
 - PubmedClient      : PubMed (E-utilities NCBI, 3 req/s sans clé) — sans clé
 - EuropePmcClient   : Europe PMC (EMBL-EBI) — recherche, notice par PMID ou DOI avec résumé — sans clé
+- TransparenceSanteClient : liens d'intérêts déclarés (Transparence Santé, ODS en direct, sans cache) — CC BY-NC-SA 4.0, réutilisation restreinte, données nominatives — sans clé
 - BofipClient       : BOFiP-Impôts, doctrine fiscale en vigueur (DGFiP, data.economie.gouv.fr) — recherche par mots, lecture d'un BOI — sans clé
 - gels_avoirs (module) : registre national des gels d'avoirs (DG Trésor) — validation, contrôle d'un nom (et prénom), fraîcheur d'une copie ; téléchargement `gels_avoirs_ingest`. Pur, stockage au consommateur (service FOD = PostgreSQL).
 - acco (module)     : accords d'entreprise (base nationale des accords collectifs, DILA, depuis 09/2017) — parser `acco.parse_acco` + crawler `acco_ingest`, extra [stock] (defusedxml). Stockage/recherche au consommateur (oto-backend = PostgreSQL).
@@ -101,6 +102,7 @@ from .clinicaltrials import ClinicalTrialsClient
 from .ctis import CtisClient
 from .pubmed import PubmedClient
 from .europepmc import EuropePmcClient
+from .transparence import TransparenceSanteClient
 from .erreurs import ParametreInvalide  # refus d'entrée nommé (ValueError), cf. erreurs.py
 # ACCO = parser + crawler (pas de client de requête) : importer `france_opendata.acco`
 # (parse_acco) et `france_opendata.acco_ingest` directement. Idem pour le registre des
@@ -112,4 +114,4 @@ __all__ = ["EntreprisesClient", "SireneClient", "InpiClient", "BodaccClient", "B
            "IgnClient", "OverpassClient", "GpuClient", "QpvClient", "InseeMelodiClient", "InseeIrisClient", "EpfifClient",
            "OpendatasoftClient", "SpectacleClient", "FinessClient", "HasEssmsClient",
            "EgaproClient", "FrenchTechClient", "AidesClient", "BofipClient", "BdpmClient", "ClinicalTrialsClient", "CtisClient",
-           "PubmedClient", "EuropePmcClient", "ParametreInvalide"]
+           "PubmedClient", "EuropePmcClient", "TransparenceSanteClient", "ParametreInvalide"]

@@ -11,10 +11,17 @@ Deux modes de lecture :
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Mapping, Optional
 from urllib.parse import urlencode
 
 import requests
+
+
+def litteral(texte: str) -> str:
+    """Une valeur dans une requête ODSQL, entre guillemets, sans guillemet ni barre
+    oblique inverse qui la fermerait."""
+    return '"' + re.sub(r'["\\]', " ", texte).strip() + '"'
 
 
 class OpendatasoftClient:
@@ -34,6 +41,13 @@ class OpendatasoftClient:
 
     def _exports_url(self, dataset_id: str, fmt: str) -> str:
         return f"{self.base_url}/api/explore/v2.1/catalog/datasets/{dataset_id}/exports/{fmt}"
+
+    def dataset(self, dataset_id: str) -> dict[str, Any]:
+        """Les métadonnées d'un jeu (`metas.default` : licence, éditeur, dates)."""
+        resp = requests.get(f"{self.base_url}/api/explore/v2.1/catalog/datasets/{dataset_id}",
+                            timeout=self.timeout)
+        resp.raise_for_status()
+        return resp.json()
 
     def _facets_url(self, dataset_id: str) -> str:
         return f"{self.base_url}/api/explore/v2.1/catalog/datasets/{dataset_id}/facets"

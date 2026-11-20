@@ -28,7 +28,7 @@ import re
 from typing import Any, Optional
 
 from .erreurs import ParametreInvalide
-from .opendatasoft import OpendatasoftClient
+from .opendatasoft import OpendatasoftClient, litteral  # noqa: F401  (bofip.litteral reste importable)
 
 PORTAL = "https://data.economie.gouv.fr"
 DATASET = "bofip-vigueur"
@@ -45,12 +45,6 @@ EXTRAIT = 400
 #: Une référence BOI (commentaire) ou ACTU (actualité).
 IDENTIFIANT_RE = re.compile(r"^(BOI|ACTU)-[A-Z0-9-]+$")
 _DATE_FINALE = re.compile(r"-\d{8}$")
-
-
-def litteral(texte: str) -> str:
-    """Une valeur dans une requête ODSQL, entre guillemets, sans guillemet ni barre
-    oblique inverse qui la fermerait."""
-    return '"' + re.sub(r'["\\]', " ", texte).strip() + '"'
 
 
 def extrait_autour(contenu: str, mots: list[str]) -> str:
