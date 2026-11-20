@@ -36,6 +36,11 @@
 - FinessClient      : annuaire établissements sanitaires/médico-sociaux FINESS (data.gouv) — sans clé
 - HasEssmsClient    : évaluations ESSMS (HAS, DuckDB sur parquet) — sans clé, extra [sante]
 - AidesClient       : aides publiques aux entreprises (data.aides-entreprises.fr, dumps quotidiens en cache TTL) — filtre géo hiérarchique + effectif + nature + échéance — sans clé
+- BdpmClient        : base de données publique des médicaments (ANSM/HAS) — recherche, fiche CIS avec informations de sécurité — sans clé, fichiers en mémoire TTL 24 h
+- ClinicalTrialsClient : ClinicalTrials.gov API v2 — essais, fiche NCT avec les sites d'un pays — sans clé
+- CtisClient        : CTIS, registre européen des essais (portail public de l'EMA) — sans clé
+- PubmedClient      : PubMed (E-utilities NCBI, 3 req/s sans clé) — sans clé
+- EuropePmcClient   : Europe PMC (EMBL-EBI) — recherche, notice par PMID ou DOI avec résumé — sans clé
 - BofipClient       : BOFiP-Impôts, doctrine fiscale en vigueur (DGFiP, data.economie.gouv.fr) — recherche par mots, lecture d'un BOI — sans clé
 - gels_avoirs (module) : registre national des gels d'avoirs (DG Trésor) — validation, contrôle d'un nom (et prénom), fraîcheur d'une copie ; téléchargement `gels_avoirs_ingest`. Pur, stockage au consommateur (service FOD = PostgreSQL).
 - acco (module)     : accords d'entreprise (base nationale des accords collectifs, DILA, depuis 09/2017) — parser `acco.parse_acco` + crawler `acco_ingest`, extra [stock] (defusedxml). Stockage/recherche au consommateur (oto-backend = PostgreSQL).
@@ -91,6 +96,11 @@ from .egapro import EgaproClient
 from .frenchtech import FrenchTechClient
 from .aides import AidesClient
 from .bofip import BofipClient
+from .bdpm import BdpmClient
+from .clinicaltrials import ClinicalTrialsClient
+from .ctis import CtisClient
+from .pubmed import PubmedClient
+from .europepmc import EuropePmcClient
 from .erreurs import ParametreInvalide  # refus d'entrée nommé (ValueError), cf. erreurs.py
 # ACCO = parser + crawler (pas de client de requête) : importer `france_opendata.acco`
 # (parse_acco) et `france_opendata.acco_ingest` directement. Idem pour le registre des
@@ -101,4 +111,5 @@ __all__ = ["EntreprisesClient", "SireneClient", "InpiClient", "BodaccClient", "B
            "EnedisClient", "OdreClient", "BdnbClient", "BegesClient", "IrepClient", "ElusClient", "LannuaireClient", "DecpClient", "DpeTertiaireClient", "BanClient", "ApiCartoClient", "PvgisClient",
            "IgnClient", "OverpassClient", "GpuClient", "QpvClient", "InseeMelodiClient", "InseeIrisClient", "EpfifClient",
            "OpendatasoftClient", "SpectacleClient", "FinessClient", "HasEssmsClient",
-           "EgaproClient", "FrenchTechClient", "AidesClient", "BofipClient", "ParametreInvalide"]
+           "EgaproClient", "FrenchTechClient", "AidesClient", "BofipClient", "BdpmClient", "ClinicalTrialsClient", "CtisClient",
+           "PubmedClient", "EuropePmcClient", "ParametreInvalide"]

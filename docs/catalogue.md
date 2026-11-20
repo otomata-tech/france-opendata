@@ -80,6 +80,10 @@ donne + clé + exposition oto + statut. Le détail par client vit dans son modul
 |---|---|---|---|
 | `FinessClient` | FINESS (data.gouv) | annuaire établissements sanitaires/médico-sociaux | — |
 | `HasEssmsClient` | HAS (DuckDB/parquet) | évaluations ESSMS | — · extra `[sante]` |
+| `BdpmClient` | Base de données publique des médicaments (ANSM/HAS/Assurance maladie), fichiers tabulés en mémoire TTL 24 h, Licence Ouverte v1.0 | recherche par dénomination ou substance, fiche CIS : composition, présentations et prix, SMR/ASMR HAS, conditions de prescription, informations importantes ANSM, ruptures et tensions, MITM | — |
+| `ClinicalTrialsClient` | ClinicalTrials.gov (NLM), API v2 | essais par pathologie, intervention, promoteur, pays des sites, statut ; fiche NCT avec les sites du pays, sans contact nominatif | — |
+| `CtisClient` | CTIS, portail public de l'EMA (euclinicaltrials.eu), API du portail non documentée | essais de l'UE par texte, pathologie, promoteur, produit, États concernés, statut ; fiche EU CT avec produits, statut et sites du pays | — |
+| `PubmedClient` / `EuropePmcClient` | PubMed (E-utilities NCBI, 3 req/s sans clé) · Europe PMC (EMBL-EBI) | recherche d'articles (syntaxe de chaque base), notice par PMID ; notice complète (résumé, textes intégraux) par PMID ou DOI | — |
 
 ## 9. Doctrine fiscale & conformité — service FOD `/api/doctrine/*`, `/api/vigilance/*`
 
