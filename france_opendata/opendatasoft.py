@@ -1,6 +1,6 @@
 """Client générique Opendatasoft Explore v2.1 (open data, sans clé).
 
-Cible n'importe quel portail ODS public : data.culture.gouv.fr,
+Cible n'importe quel portail ODS public :
 data.economie.gouv.fr, opendata.enedis.fr, ANCT, ADEME, portails régionaux…
 
 Deux modes de lecture :
@@ -28,7 +28,7 @@ class OpendatasoftClient:
     """Wrapper de l'API Opendatasoft Explore v2.1.
 
     Args:
-        base_url: racine du portail, ex. "https://data.culture.gouv.fr".
+        base_url: racine du portail, ex. "https://data.economie.gouv.fr".
         timeout: timeout HTTP en secondes.
     """
 

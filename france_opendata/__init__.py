@@ -31,7 +31,7 @@
 - InseeMelodiClient : INSEE Mélodi — données locales par commune (population, familles, revenus, logement) — sans clé
 - InseeIrisClient   : INSEE recensement à l'IRIS (quartier) — parquet bundlé RP 2021, par IRIS ou par commune/arrondissement — extra [stock]
 - EpfifClient       : secteurs d'intervention EPFIF (Île-de-France) — scrape live de la page cartographie + cache TTL — sans clé
-- SpectacleClient   : Licences entrepreneurs spectacles vivants (data.culture.gouv.fr) — sans clé
+- SpectacleClient   : Licences entrepreneurs spectacles vivants (ministère de la Culture, data.gouv.fr) — sans clé
 - OpendatasoftClient: client générique Opendatasoft Explore v2.1 (tout portail ODS public)
 - FinessClient      : annuaire établissements sanitaires/médico-sociaux FINESS (data.gouv) — sans clé
 - HasEssmsClient    : évaluations ESSMS (HAS, DuckDB sur parquet) — sans clé, extra [sante]

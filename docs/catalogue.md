@@ -72,7 +72,7 @@ donne + clé + exposition oto + statut. Le détail par client vit dans son modul
 
 | Client | Source | Donne | Clé |
 |---|---|---|---|
-| `SpectacleClient` | data.culture.gouv.fr | licences entrepreneurs de spectacles vivants | — |
+| `SpectacleClient` | ministère de la Culture (CSV quotidien, data.gouv.fr) | licences entrepreneurs de spectacles vivants | — |
 
 ## 8. Santé & médico-social — namespace oto `sante_*`
 
