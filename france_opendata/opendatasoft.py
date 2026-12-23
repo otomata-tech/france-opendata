@@ -17,6 +17,8 @@ from urllib.parse import urlencode
 
 import requests
 
+from .chemin import segment
+
 
 def litteral(texte: str) -> str:
     """Une valeur dans une requête ODSQL, entre guillemets, sans guillemet ni barre
@@ -37,20 +39,20 @@ class OpendatasoftClient:
         self.timeout = timeout
 
     def _records_url(self, dataset_id: str) -> str:
-        return f"{self.base_url}/api/explore/v2.1/catalog/datasets/{dataset_id}/records"
+        return f"{self.base_url}/api/explore/v2.1/catalog/datasets/{segment('dataset_id', dataset_id)}/records"
 
     def _exports_url(self, dataset_id: str, fmt: str) -> str:
-        return f"{self.base_url}/api/explore/v2.1/catalog/datasets/{dataset_id}/exports/{fmt}"
+        return f"{self.base_url}/api/explore/v2.1/catalog/datasets/{segment('dataset_id', dataset_id)}/exports/{segment('fmt', fmt)}"
 
     def dataset(self, dataset_id: str) -> dict[str, Any]:
         """Les métadonnées d'un jeu (`metas.default` : licence, éditeur, dates)."""
-        resp = requests.get(f"{self.base_url}/api/explore/v2.1/catalog/datasets/{dataset_id}",
+        resp = requests.get(f"{self.base_url}/api/explore/v2.1/catalog/datasets/{segment('dataset_id', dataset_id)}",
                             timeout=self.timeout)
         resp.raise_for_status()
         return resp.json()
 
     def _facets_url(self, dataset_id: str) -> str:
-        return f"{self.base_url}/api/explore/v2.1/catalog/datasets/{dataset_id}/facets"
+        return f"{self.base_url}/api/explore/v2.1/catalog/datasets/{segment('dataset_id', dataset_id)}/facets"
 
     def records(
         self,

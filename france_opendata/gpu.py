@@ -24,6 +24,7 @@ from typing import Any, Optional
 
 import requests
 
+from .chemin import segment
 from .erreurs import ParametreInvalide
 
 GPU_BASE = "https://apicarto.ign.fr/api/gpu/"
@@ -165,7 +166,7 @@ class GpuClient:
 
     def pieces(self, gpu_doc_id: str) -> list[dict]:
         """Pièces écrites d'un document publié : `[{name, title, path}]`."""
-        return self._get_json(f"{GPU_SITE_API}/document/{gpu_doc_id}/files") or []
+        return self._get_json(f"{GPU_SITE_API}/document/{segment('gpu_doc_id', gpu_doc_id)}/files") or []
 
     def reglement_ecrit(self, idurba: str) -> dict[str, Any]:
         """Résout le(s) PDF du règlement écrit d'un document d'urbanisme par son idurba.

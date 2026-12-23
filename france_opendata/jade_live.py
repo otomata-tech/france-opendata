@@ -23,6 +23,8 @@ from urllib.parse import quote
 
 import requests
 
+from .chemin import segment
+
 API_BASE = "https://opendata.justice-administrative.fr/recherche/api"
 _NO_SECOND = "bm9TZWNvbmR2YWx1ZQ=="
 LIMIT_PER_CALL = 10_000
@@ -49,7 +51,7 @@ def _session() -> requests.Session:
 
 def fetch_text(decision_id: str, sess: Optional[requests.Session] = None) -> str:
     sess = sess or _session()
-    r = sess.get(f"{API_BASE}/elastic/decisions/{decision_id}/{_NO_SECOND}", timeout=60)
+    r = sess.get(f"{API_BASE}/elastic/decisions/{segment('decision_id', decision_id)}/{_NO_SECOND}", timeout=60)
     if r.status_code != 200:
         return ""
     # Réponse enveloppée comme la recherche : decisions.body.hits.hits[0]._source.
@@ -66,7 +68,7 @@ def iter_decisions(juri: str, date_start: str, date_end: str,
     ⚠️ Cap serveur à 10k par fenêtre — resserrer la fenêtre si `total >= 10k`."""
     sess = sess or _session()
     url = (f"{API_BASE}/model_search_date_juri/openData/Date_Lecture/"
-           f"{quote('*', safe='')}/{juri}/{date_start}/{date_end}/{LIMIT_PER_CALL}")
+           f"{quote('*', safe='')}/{segment('juri', juri)}/{segment('date_start', date_start)}/{segment('date_end', date_end)}/{LIMIT_PER_CALL}")
     r = sess.get(url, timeout=120)
     r.raise_for_status()
     hits = r.json().get("decisions", {}).get("body", {}).get("hits", {})
