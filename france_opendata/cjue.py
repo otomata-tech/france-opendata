@@ -3,7 +3,8 @@
 ~44k arrêts, ordonnances et conclusions d'AG en français. Deux endpoints :
   - liste : SPARQL `publications.europa.eu/webapi/rdf/sparql` (CELEX secteur 6,
     fenêtré par dates — pagination LIMIT/OFFSET) ;
-  - texte : `publications.europa.eu/resource/celex/<CELEX>` en `Accept-Language: fra`.
+  - texte : `publications.europa.eu/resource/celex/<CELEX>` en `Accept-Language: fra`,
+    HTML ou XHTML selon la décision.
 
 `iter_decisions(year)` produit des dicts au schéma `juri_decisions`
 (france-opendata-service#9) : id = CELEX (`62023CJ0123`), ECLI dérivé du CELEX.
@@ -24,6 +25,7 @@ from .chemin import segment
 SPARQL = "https://publications.europa.eu/webapi/rdf/sparql"
 RESOURCE_BASE = "http://publications.europa.eu/resource/celex"
 PAGE = 1000
+_FORMATS = "text/html, application/xhtml+xml"
 FIRST_YEAR = 1954  # CECA
 
 _SPARQL_QUERY = """
@@ -77,17 +79,48 @@ def celex_to_ecli(celex: str) -> Optional[str]:
     return f"ECLI:EU:{court}:{year}:{int(num)}" if court else None
 
 
+def _versions(page: str) -> list[list[str]]:
+    """Adresses des fichiers d'une réponse 300, groupées par version du document."""
+    versions: dict[str, list[str]] = {}
+    for url in re.findall(r'href="(https?://publications\.europa\.eu/resource/cellar/[^"]+)"', page):
+        versions.setdefault(url.rsplit("/", 1)[0], []).append(url)
+    return list(versions.values())
+
+
 def fetch_text(celex: str, sess: Optional[requests.Session] = None) -> tuple[str, str]:
-    """(titre, texte brut) d'un CELEX, version française."""
+    """(titre, texte brut) d'un CELEX, version française.
+
+    Selon la décision, la source publie du HTML, du XHTML, ou plusieurs versions
+    (réponse 300) : la plus longue est gardée, les autres sont abrégées. Un texte
+    vide veut dire que la source n'en a pas en français (404) ; tout autre échec
+    lève `requests.HTTPError`.
+    """
     sess = sess or _session()
     r = sess.get(f"{RESOURCE_BASE}/{segment('celex', celex)}",
-                 headers={"Accept-Language": "fra", "Accept": "text/html"},
+                 headers={"Accept-Language": "fra", "Accept": _FORMATS},
                  allow_redirects=True, timeout=60)
-    if r.status_code != 200:
+    if r.status_code == 404:
         return "", ""
+    if r.status_code == 300:
+        versions = _versions(r.text)
+        if not versions:
+            raise requests.HTTPError("CJUE : réponse 300 sans aucun fichier", response=r)
+        lues = [[_page(sess, url) for url in urls] for urls in versions]
+        return max(((pages[0][0], " ".join(t for _, t in pages)) for pages in lues),
+                   key=lambda v: len(v[1]))
+    return _lire(r)
+
+
+def _page(sess: requests.Session, url: str) -> tuple[str, str]:
+    return _lire(sess.get(url, headers={"Accept": _FORMATS}, timeout=60))
+
+
+def _lire(r: requests.Response) -> tuple[str, str]:
+    r.raise_for_status()
+    if r.status_code != 200:
+        raise requests.HTTPError(f"CJUE : réponse {r.status_code} inattendue", response=r)
     m = re.search(r"<title>(.*?)</title>", r.text, flags=re.I | re.DOTALL)
-    titre = html_to_text(m.group(1)) if m else ""
-    return titre, html_to_text(r.text)
+    return (html_to_text(m.group(1)) if m else ""), html_to_text(r.text)
 
 
 def iter_decisions(year: int, sess: Optional[requests.Session] = None,
