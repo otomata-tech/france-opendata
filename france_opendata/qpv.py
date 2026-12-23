@@ -15,13 +15,22 @@ from typing import Any
 
 import requests
 
+from .chemin import commune
 from .opendatasoft import litteral
 
 _DATASET = "quartiers-prioritaires-de-la-politique-de-la-ville-qpv"
 BASE_URL = (f"https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/"
             f"{_DATASET}/records")
 TIMEOUT = 25
+_PAR_COMMUNE = 100  # le maximum de l'API ; Marseille, la plus fournie, en compte une quarantaine
 _FIELDS = ("code_qp", "nom_qp", "commune_qp", "code_insee", "nom_epci")
+
+
+def _codes(brut: Any) -> list[str]:
+    """Les codes commune d'un QPV. Le jeu les écrit façon tableur : `="13055"`, ou
+    `="59009`, `59350`, `59410"` pour un quartier à cheval sur plusieurs communes."""
+    valeurs = brut if isinstance(brut, list) else [brut]
+    return [v.strip('="') for v in valeurs if v]
 
 
 class QpvClient:
@@ -37,12 +46,17 @@ class QpvClient:
                                  timeout=self._timeout)
         resp.raise_for_status()
         data = resp.json()
-        rows = [{k: row.get(k) for k in _FIELDS} for row in data.get("results", [])]
+        rows = [{k: row.get(k) for k in _FIELDS} | {"code_insee": _codes(row.get("code_insee"))}
+                for row in data.get("results", [])]
         return rows, data.get("total_count") or 0
 
     def by_commune(self, code_insee: str) -> dict[str, Any]:
-        """QPV d'une commune (par code INSEE). `nb_qpv`=0 → commune sans QPV."""
-        rows, total = self._query(f"code_insee={litteral(code_insee)}")
+        """QPV d'une commune (par code INSEE). `nb_qpv`=0 → commune sans QPV.
+
+        `like` cherche le code comme mot entier : l'égalité manquerait les codes que le
+        jeu entoure de signes (cf. `_codes`)."""
+        rows, total = self._query(f"code_insee like {litteral(commune(code_insee))}",
+                                  limit=_PAR_COMMUNE)
         return {"code_insee": code_insee, "nb_qpv": total, "qpv": rows,
                 "qpv_dans_la_commune": bool(total)}
 
