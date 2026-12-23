@@ -326,7 +326,7 @@ class SireneClient:
         Returns:
             List of establishments
         """
-        query = f"siren:{siren}"
+        query = f"siren:{chemin.siren(siren)}"
         if active_only:
             query += " AND etatAdministratifEtablissement:A"
 
@@ -442,6 +442,7 @@ class SireneClient:
         Returns:
             Headquarters establishment with address, or None if not found
         """
+        siren = chemin.siren(siren)
         resp = requests.get(
             f"{self.BASE_URL}/siret",
             params={

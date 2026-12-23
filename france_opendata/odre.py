@@ -53,7 +53,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Optional, Union
 
-from .opendatasoft import OpendatasoftClient
+from .opendatasoft import OpendatasoftClient, litteral
 
 PORTAL = "https://odre.opendatasoft.com"
 DATASET = "consommation-annuelle-par-iris"
@@ -136,11 +136,11 @@ class OdreClient:
         an = str(annee)[:4]
         parts = [f"year(annee)={int(an)}"]
         if dept:
-            parts.append(f'code_insee_departement="{dept}"')
+            parts.append(f"code_insee_departement={litteral(dept)}")
         if code_commune:
             communes = [code_commune] if isinstance(code_commune, str) else list(code_commune)
             if communes:
-                inner = ", ".join(f'"{c}"' for c in communes)
+                inner = ", ".join(litteral(c) for c in communes)
                 parts.append(f"code_insee_commune in ({inner})")
         if min_mwh is not None:
             parts.append(f"consommation_electricite_rte > {min_mwh}")

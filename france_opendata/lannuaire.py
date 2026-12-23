@@ -26,9 +26,10 @@ from typing import Any, Optional
 
 import requests
 
-from .erreurs import ParametreInvalide
-
+from . import chemin
 from ._http import DEFAULT_TIMEOUT
+from .erreurs import ParametreInvalide
+from .opendatasoft import litteral
 
 API = ("https://api-lannuaire.service-public.fr/api/explore/v2.1/catalog/datasets/"
        "api-lannuaire-administration/records")
@@ -135,11 +136,11 @@ class LannuaireClient:
             raise ParametreInvalide("siren, code_commune", "au moins l'un des deux")
         clauses = []
         if siren:
-            clauses.append(f'siren="{siren}"')
+            clauses.append(f'siren="{chemin.siren(siren)}"')
         if code_commune:
-            clauses.append(f'code_insee_commune="{code_commune}"')
+            clauses.append(f'code_insee_commune="{chemin.commune(code_commune)}"')
         if type_service:
-            clauses.append(f'pivot like "{type_service}"')
+            clauses.append(f"pivot like {litteral(type_service)}")
         borne = max(1, min(int(limit), PAGE_MAX))
         resp = self.session.get(
             API,

@@ -29,11 +29,14 @@ peut porter sur 2015. `annee_de_reporting` est le champ qui compte pour comparer
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 
 import requests
 
 from ._http import DEFAULT_TIMEOUT
+from .erreurs import ParametreInvalide
+from .opendatasoft import litteral
 
 API_BASE = "https://data.ademe.fr/data-fair/api/v1/datasets/9nd9avrbto3l14md-wkode4o"
 
@@ -257,12 +260,14 @@ class BegesClient:
             # Le champ est numérique : on interroge la valeur SANS son zéro de tête.
             clauses.append(f"siren_principal:{int(s)}" if s else "siren_principal:-1")
         if naf:
-            n = naf.replace(".", "").upper()
+            n = naf.replace(".", "").strip().upper()
+            if not re.fullmatch(r"[0-9]{2,4}[A-Z]?", n):
+                raise ParametreInvalide("naf", "code NAF (8610Z) ou début de code (86) attendu")
             clauses.append(f"apenaf_associe:{n}" if len(n) >= 5 else f"apenaf_associe:{n}*")
         if annee:
             clauses.append(f"annee_de_reporting:{int(annee)}")
         if departement:
-            clauses.append(f'code_departement:"{departement}"')
+            clauses.append(f"code_departement:{litteral(departement)}")
         if obligee is not None:
             clauses.append(f"structure_obligee:{str(bool(obligee)).lower()}")
         qs = " AND ".join(clauses) if clauses else None

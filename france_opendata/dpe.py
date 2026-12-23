@@ -21,6 +21,8 @@ from typing import Any, Optional
 
 import requests
 
+from .opendatasoft import litteral
+
 
 API_BASE = "https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant"
 BAN_URL = "https://api-adresse.data.gouv.fr/search/"
@@ -60,9 +62,9 @@ class DpeClient:
     def _qs(type_batiment: Optional[str], etiquette: Optional[str], extra: Optional[str] = None) -> Optional[str]:
         clauses = [extra] if extra else []
         if type_batiment:
-            clauses.append(f'type_batiment:"{type_batiment}"')
+            clauses.append(f"type_batiment:{litteral(type_batiment)}")
         if etiquette:
-            clauses.append(f'etiquette_dpe:"{etiquette}"')
+            clauses.append(f"etiquette_dpe:{litteral(etiquette)}")
         return " AND ".join(clauses) if clauses else None
 
     def _normalize(self, rows: list[dict[str, Any]], surface_min, surface_max) -> list[dict[str, Any]]:
@@ -153,7 +155,7 @@ class DpeClient:
     ) -> dict[str, Any]:
         """DPE bruts d'une commune (code INSEE), plus récents d'abord."""
         data = self._lines({
-            "qs": self._qs(type_batiment, etiquette, extra=f'code_insee_ban:"{code_commune}"'),
+            "qs": self._qs(type_batiment, etiquette, extra=f"code_insee_ban:{litteral(code_commune)}"),
             "sort": "-date_etablissement_dpe",
             "size": min(limit, 1000),
         })
@@ -168,7 +170,7 @@ class DpeClient:
     def stats(self, code_commune: str, type_batiment: Optional[str] = None) -> dict[str, Any]:
         """Répartition des étiquettes DPE (A..G) d'une commune — vue agrégée."""
         params = {"field": "etiquette_dpe", "agg_size": 10}
-        qs = self._qs(type_batiment, None, extra=f'code_insee_ban:"{code_commune}"')
+        qs = self._qs(type_batiment, None, extra=f"code_insee_ban:{litteral(code_commune)}")
         if qs:
             params["qs"] = qs
         r = self.session.get(f"{API_BASE}/values_agg", params=params, timeout=self.timeout)

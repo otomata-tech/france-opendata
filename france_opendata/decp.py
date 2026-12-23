@@ -41,6 +41,7 @@ from typing import Any, Optional
 import requests
 
 from ._http import DEFAULT_TIMEOUT
+from .opendatasoft import litteral
 
 CATALOGUE = "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets"
 
@@ -76,9 +77,9 @@ def clause_titulaire(siret: str, principal_en_nombre: bool) -> str:
 
     Le rang 1 du jeu 2019 est un entier : comparé à une chaîne, il ne matcherait rien.
     """
-    s = str(siret).strip()
-    rang1 = f"titulaire_id_1 = {int(s)}" if principal_en_nombre else f'titulaire_id_1 = "{s}"'
-    return f'({rang1} or titulaire_id_2 = "{s}" or titulaire_id_3 = "{s}")'
+    s = litteral(siret)
+    rang1 = f"titulaire_id_1 = {int(siret)}" if principal_en_nombre else f"titulaire_id_1 = {s}"
+    return f"({rang1} or titulaire_id_2 = {s} or titulaire_id_3 = {s})"
 
 
 # Le jeu 2022 remplit les rangs sans co-titulaire par « CDL », en identifiant ET en
@@ -175,11 +176,11 @@ class DecpClient:
         borne = max(1, min(int(limit), PAGE_MAX))
         communes = []
         if mot_cle:
-            communes.append(f'search(objet, "{mot_cle}")')
+            communes.append(f"search(objet, {litteral(mot_cle)})")
         if acheteur_siret:
-            communes.append(f'acheteur_id = "{acheteur_siret}"')
+            communes.append(f"acheteur_id = {litteral(acheteur_siret)}")
         if lieu:
-            communes.append(f'startswith(lieuexecution_code, "{lieu}")')
+            communes.append(f"startswith(lieuexecution_code, {litteral(lieu)})")
         if depuis:
             communes.append(f"datenotification >= date'{depuis}'")
 

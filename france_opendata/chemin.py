@@ -1,5 +1,7 @@
-"""Contrôle des identifiants de chemin : toute valeur reçue placée dans le chemin d'une URL
-passe par `segment`, ou par un contrôle de forme quand elle en a une (`siren`, `siret`).
+"""Contrôle des identifiants reçus, avant de les placer dans une adresse ou un filtre.
+
+Dans un chemin : `segment`, ou un contrôle de forme quand il y en a une (`siren`, `siret`,
+`commune`). Dans un filtre : le contrôle de forme, ou `opendatasoft.litteral`.
 
 Le refus est un `ParametreInvalide`, avant tout appel amont. Il ne recopie pas la valeur.
 """
@@ -20,7 +22,7 @@ def segment(parametre: str, valeur: str) -> str:
 
 
 def _chiffres(parametre: str, valeur: str, n: int) -> str:
-    v = valeur.strip() if isinstance(valeur, str) else ""
+    v = re.sub(r"\s", "", valeur) if isinstance(valeur, str) else ""  # « 552 100 554 »
     if not re.fullmatch(rf"[0-9]{{{n}}}", v):
         raise ParametreInvalide(parametre, f"{n} chiffres attendus")
     return v
@@ -32,3 +34,10 @@ def siren(valeur: str) -> str:
 
 def siret(valeur: str) -> str:
     return _chiffres("siret", valeur, 14)
+
+
+def commune(valeur: str) -> str:
+    v = valeur.strip().upper() if isinstance(valeur, str) else ""
+    if not re.fullmatch(r"(?:[0-9]{2}|2[AB])[0-9]{3}", v):
+        raise ParametreInvalide("code_commune", "code INSEE de commune attendu (59350, 2A004)")
+    return v

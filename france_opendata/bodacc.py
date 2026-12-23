@@ -11,7 +11,9 @@ from typing import Any, Optional
 
 import requests
 
+from . import chemin
 from ._http import DEFAULT_TIMEOUT
+from .opendatasoft import litteral
 
 # Valeurs réelles du champ ODS `familleavis`. Une autre valeur ne matche AUCUNE ligne :
 # elle rendrait un zéro indiscernable d'un vrai « aucune annonce » (oto#206, mesuré
@@ -199,7 +201,7 @@ class BodaccClient:
         Raises:
             ValueError: `famille` inconnue.
         """
-        clauses = [f'registre="{siren}"']
+        clauses = [f'registre="{chemin.siren(siren)}"']
         famille = _famille_ods(famille)
         if famille:
             clauses.append(f'familleavis="{famille}"')
@@ -299,7 +301,7 @@ class BodaccClient:
 
     def _fetch_chunk(self, sirens: list[str], filtres: list[str]) -> list[dict]:
         """Une plage de SIREN, paginée jusqu'à épuisement (total_count > 100)."""
-        or_clause = " OR ".join(f'registre="{s}"' for s in sirens)
+        or_clause = " OR ".join(f"registre={litteral(s)}" for s in sirens)
         where = " AND ".join([f"({or_clause})", *filtres])
 
         out: list[dict] = []
@@ -338,9 +340,9 @@ class BodaccClient:
         """
         clauses: list[str] = []
         if query:
-            clauses.append(f'search(commercant, "{query}")')
+            clauses.append(f"search(commercant, {litteral(query)})")
         if departement:
-            clauses.append(f'numerodepartement="{departement}"')
+            clauses.append(f"numerodepartement={litteral(departement)}")
         famille = _famille_ods(famille)
         if famille:
             clauses.append(f'familleavis="{famille}"')
