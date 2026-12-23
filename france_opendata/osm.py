@@ -20,6 +20,8 @@ from typing import Any, Optional
 
 import requests
 
+from .opendatasoft import litteral
+
 ENDPOINTS = (
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
@@ -33,8 +35,8 @@ def _selector_clause(selector: str) -> str:
     s = selector.strip()
     if "=" in s:
         key, val = s.split("=", 1)
-        return f'["{key.strip()}"="{val.strip()}"]'
-    return f'["{s}"]'
+        return f"[{litteral(key)}={litteral(val)}]"
+    return f"[{litteral(s)}]"
 
 
 class OverpassClient:
@@ -84,7 +86,7 @@ class OverpassClient:
             code = commune or departement
             level = "8" if commune else "6"
             # L'assignation d'aire est un statement autonome, JAMAIS dans un groupe ().
-            body = (f'area["ref:INSEE"="{code}"]["admin_level"="{level}"]->.a;'
+            body = (f'area["ref:INSEE"={litteral(code)}]["admin_level"="{level}"]->.a;'
                     f"nwr{clause}(area.a);")
         query = f"[out:json][timeout:60];{body}out tags center {int(limit)};"
 

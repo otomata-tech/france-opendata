@@ -41,7 +41,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Optional, Union
 
-from .opendatasoft import OpendatasoftClient
+from .opendatasoft import OpendatasoftClient, litteral
 
 
 PORTAL = "https://opendata.enedis.fr"
@@ -118,23 +118,23 @@ class EnedisClient:
 
         Retourne `{"total": int, "signals": [ {ref_key, row_key, mwh, adresse, …}, … ]}`.
         """
-        parts = [f'annee="{annee}"']
+        parts = [f"annee={litteral(annee)}"]
         if dept:
-            parts.append(f'code_departement="{dept}"')
+            parts.append(f"code_departement={litteral(dept)}")
         if secteur:
-            parts.append(f'code_grand_secteur="{secteur}"')
+            parts.append(f"code_grand_secteur={litteral(secteur)}")
         if naf2:
             divisions = [naf2] if isinstance(naf2, str) else list(naf2)
             if divisions:
-                inner = ", ".join(f'"{d}"' for d in divisions)
+                inner = ", ".join(litteral(d) for d in divisions)
                 parts.append(f"code_secteur_naf2 in ({inner})")
         if code_commune:
             communes = [code_commune] if isinstance(code_commune, str) else list(code_commune)
             if communes:
-                inner = ", ".join(f'"{c}"' for c in communes)
+                inner = ", ".join(litteral(c) for c in communes)
                 parts.append(f"code_commune in ({inner})")
         if code_epci:
-            parts.append(f'code_epci="{code_epci}"')
+            parts.append(f"code_epci={litteral(code_epci)}")
         if min_mwh is not None:
             parts.append(f"consommation_annuelle_totale_de_ladresse_mwh>={min_mwh}")
         if max_mwh is not None:

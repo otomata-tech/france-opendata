@@ -15,6 +15,8 @@ from typing import Any
 
 import requests
 
+from .opendatasoft import litteral
+
 _DATASET = "quartiers-prioritaires-de-la-politique-de-la-ville-qpv"
 BASE_URL = (f"https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/"
             f"{_DATASET}/records")
@@ -40,7 +42,7 @@ class QpvClient:
 
     def by_commune(self, code_insee: str) -> dict[str, Any]:
         """QPV d'une commune (par code INSEE). `nb_qpv`=0 → commune sans QPV."""
-        rows, total = self._query(f'code_insee="{code_insee}"')
+        rows, total = self._query(f"code_insee={litteral(code_insee)}")
         return {"code_insee": code_insee, "nb_qpv": total, "qpv": rows,
                 "qpv_dans_la_commune": bool(total)}
 

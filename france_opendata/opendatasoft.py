@@ -20,10 +20,10 @@ import requests
 from .chemin import segment
 
 
-def litteral(texte: str) -> str:
+def litteral(texte: Any) -> str:
     """Une valeur dans une requête ODSQL, entre guillemets, sans guillemet ni barre
     oblique inverse qui la fermerait."""
-    return '"' + re.sub(r'["\\]', " ", texte).strip() + '"'
+    return '"' + re.sub(r'["\\]', " ", str(texte)).strip() + '"'
 
 
 class OpendatasoftClient:

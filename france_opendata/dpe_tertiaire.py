@@ -35,6 +35,7 @@ from typing import Any, Iterable, Optional, Union
 import requests
 
 from ._http import DEFAULT_TIMEOUT
+from .opendatasoft import litteral
 
 API_BASE = "https://data.ademe.fr/data-fair/api/v1/datasets/j9ol0fwjqckyf49vr29nknbu"
 
@@ -121,15 +122,15 @@ class DpeTertiaireClient:
         if code_commune:
             codes = [code_commune] if isinstance(code_commune, str) else list(code_commune)
             if codes:
-                clauses.append("(" + " OR ".join(f"code_insee_ban:{c}" for c in codes) + ")")
+                clauses.append("(" + " OR ".join(f"code_insee_ban:{litteral(c)}" for c in codes) + ")")
         if departement:
-            clauses.append(f'code_departement_ban:"{departement}"')
+            clauses.append(f"code_departement_ban:{litteral(departement)}")
         if secteur:
-            clauses.append(f'secteur_activite:"{secteur}"')
+            clauses.append(f"secteur_activite:{litteral(secteur)}")
         if etiquette:
             lettres = [etiquette] if isinstance(etiquette, str) else list(etiquette)
             if lettres:
-                clauses.append("(" + " OR ".join(f"etiquette_dpe:{l.upper()}" for l in lettres) + ")")
+                clauses.append("(" + " OR ".join(f"etiquette_dpe:{litteral(l.upper())}" for l in lettres) + ")")
         if surface_min is not None:
             clauses.append(f"surface_shon:[{surface_min} TO *]")
         params: dict[str, Any] = {"size": min(max(size, 1), 10000), "select": _SELECT}

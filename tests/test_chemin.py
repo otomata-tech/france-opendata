@@ -1,11 +1,18 @@
 """Contrôle des identifiants de chemin : refus nommé avant tout appel amont. Offline."""
+import re
+
 import pytest
 import requests
 
-from france_opendata import (EgaproClient, FrenchTechClient, GpuClient, OpendatasoftClient,
+from france_opendata import (BodaccClient, EgaproClient, FrenchTechClient, GpuClient, OpendatasoftClient,
                              SireneClient, SitadelClient, cjue, jade_live)
-from france_opendata.chemin import segment, siren, siret
+from france_opendata.beges import BegesClient
+from france_opendata.chemin import commune, segment, siren, siret
+from france_opendata.decp import clause_titulaire
+from france_opendata.dpe import DpeClient
 from france_opendata.erreurs import ParametreInvalide
+from france_opendata.lannuaire import LannuaireClient
+from france_opendata.osm import _selector_clause
 
 REFUSES = ["", " ", ".", "..", "a/b", "a\\b", None]
 
@@ -32,6 +39,26 @@ def test_forme_siren_siret(controle, bon):
             controle(mauvais)
 
 
+def test_un_siren_avec_espaces_est_lu():
+    assert siren("552 100 554") == "552100554"
+
+
+def test_forme_commune():
+    assert [commune(c) for c in ("59350", "2a004", "97411")] == ["59350", "2A004", "97411"]
+    for mauvais in (*REFUSES, "5935", "593500", "2C004", '59350" or 1=1'):
+        with pytest.raises(ParametreInvalide):
+            commune(mauvais)
+
+
+@pytest.mark.parametrize("filtre", [
+    DpeClient._qs('x" OR y:"z', None), clause_titulaire('1" or 1=1 or "', False), _selector_clause('shop=a"]["b')])
+def test_une_valeur_ne_ferme_pas_ses_guillemets(filtre):
+    """Les guillemets reçus tombent : il n'en reste que deux par valeur."""
+    hors_valeurs = re.sub(r'"[^"]*"', "V", filtre)
+    assert '"' not in hors_valeurs and hors_valeurs in (
+        "type_batiment:V", "(titulaire_id_1 = V or titulaire_id_2 = V or titulaire_id_3 = V)", "[V=V]")
+
+
 @pytest.fixture
 def sans_reseau(monkeypatch):
     def _interdit(*a, **kw):
@@ -52,6 +79,12 @@ APPELS = {
     "siret": lambda v: SireneClient(api_key="x").get_siret(v),
     "siren ": lambda v: EgaproClient().declaration(v, 2024),
     "siren  ": lambda v: EgaproClient().latest_declaration(v),
+    "siren   ": lambda v: SireneClient(api_key="x").get_headquarters(v),
+    "siren    ": lambda v: SireneClient(api_key="x").get_establishments(v),
+    "siren     ": lambda v: BodaccClient().search_by_siren(v),
+    "siren      ": lambda v: LannuaireClient().services(siren=v or " "),
+    "code_commune": lambda v: LannuaireClient().services(code_commune=v or " "),
+    "naf": lambda v: BegesClient().bilans(naf=v or " "),
     "year": lambda v: EgaproClient().declaration("552100554", v),
     "celex": lambda v: cjue.fetch_text(v),
     "decision_id": lambda v: jade_live.fetch_text(v),
