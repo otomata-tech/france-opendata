@@ -40,6 +40,7 @@ from typing import Any, Iterable, Optional
 import requests
 
 from ._http import DEFAULT_TIMEOUT
+from .chemin import segment
 
 DEFAULT_BASE_URL = "https://lafrenchtech-aixmarseille.fr"
 DEFAULT_FTC_COMPANY_ID = "649"  # id_professional_company Synbird de la page FTC Aix-Marseille
@@ -92,7 +93,7 @@ class FrenchTechClient:
 
     def _wp_get(self, endpoint: str, **params: Any) -> tuple[list[dict], int]:
         """Un GET REST WP. Retourne (records, total_pages)."""
-        r = self._session.get(f"{self.wp}/{endpoint}", params=params, timeout=self.timeout)
+        r = self._session.get(f"{self.wp}/{segment('endpoint', endpoint)}", params=params, timeout=self.timeout)
         r.raise_for_status()
         total_pages = int(r.headers.get("X-WP-TotalPages", 1) or 1)
         return r.json(), total_pages

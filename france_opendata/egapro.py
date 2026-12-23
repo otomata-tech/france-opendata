@@ -16,6 +16,9 @@ from typing import Any, Optional
 
 import requests
 
+from . import chemin
+from .erreurs import ParametreInvalide
+
 BASE = "https://egapro.travail.gouv.fr/api/public"
 
 
@@ -30,7 +33,11 @@ class EgaproClient:
         Renvoie le payload brut `{entreprise, indicateurs, déclaration}` enrichi
         de `annee`. `entreprise.effectif.total` = effectif exact déclaré.
         """
-        r = self.session.get(f"{BASE}/declaration/{siren}/{year}", timeout=self.timeout)
+        try:
+            annee = int(year)
+        except (TypeError, ValueError):
+            raise ParametreInvalide("year", "année attendue, AAAA") from None
+        r = self.session.get(f"{BASE}/declaration/{chemin.siren(siren)}/{annee}", timeout=self.timeout)
         if r.status_code == 404:
             return None
         r.raise_for_status()

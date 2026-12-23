@@ -40,6 +40,7 @@ from typing import Any, Iterator, Optional
 
 import requests
 
+from .chemin import segment
 from .erreurs import ParametreInvalide
 
 DIDO_BASE = "https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles"
@@ -229,7 +230,7 @@ class SitadelClient:
 
     def metadata(self, rid: str) -> dict[str, Any]:
         """Métadonnées DiDo du datafile : titre, `millesime` (AAAA-MM), couverture."""
-        r = self.session.get(f"{DIDO_BASE}/{rid}", timeout=self.timeout)
+        r = self.session.get(f"{DIDO_BASE}/{segment('rid', rid)}", timeout=self.timeout)
         r.raise_for_status()
         return r.json()
 
@@ -242,7 +243,7 @@ class SitadelClient:
         """
         dest = Path(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        url = f"{DIDO_BASE}/{rid}/csv"
+        url = f"{DIDO_BASE}/{segment('rid', rid)}/csv"
         last_err: Exception | None = None
         for attempt in range(retries):
             try:
@@ -296,7 +297,7 @@ class SitadelClient:
         params: dict[str, Any] = {"page": page, "pageSize": page_size}
         for field, spec in (filters or {}).items():
             params[field] = _dido_filter(spec)
-        r = self.session.get(f"{DIDO_BASE}/{rid}/rows", params=params, timeout=self.timeout)
+        r = self.session.get(f"{DIDO_BASE}/{segment('rid', rid)}/rows", params=params, timeout=self.timeout)
         r.raise_for_status()
         body = r.json()
         rows = body.get("data") or []

@@ -15,6 +15,7 @@ import requests
 
 import os
 
+from . import chemin
 from ._http import DEFAULT_TIMEOUT
 
 
@@ -302,7 +303,7 @@ class SireneClient:
             Company data
         """
         resp = requests.get(
-            f"{self.BASE_URL}/siren/{siren}",
+            f"{self.BASE_URL}/siren/{chemin.siren(siren)}",
             headers=self._get_headers(),
             timeout=self.timeout,
         )
@@ -421,7 +422,7 @@ class SireneClient:
             Establishment data
         """
         resp = requests.get(
-            f"{self.BASE_URL}/siret/{siret}",
+            f"{self.BASE_URL}/siret/{chemin.siret(siret)}",
             headers=self._get_headers(),
             timeout=self.timeout,
         )

@@ -19,6 +19,7 @@ from typing import Any, Iterator, Optional
 import requests
 
 from .cedh import html_to_text
+from .chemin import segment
 
 SPARQL = "https://publications.europa.eu/webapi/rdf/sparql"
 RESOURCE_BASE = "http://publications.europa.eu/resource/celex"
@@ -79,7 +80,7 @@ def celex_to_ecli(celex: str) -> Optional[str]:
 def fetch_text(celex: str, sess: Optional[requests.Session] = None) -> tuple[str, str]:
     """(titre, texte brut) d'un CELEX, version française."""
     sess = sess or _session()
-    r = sess.get(f"{RESOURCE_BASE}/{celex}",
+    r = sess.get(f"{RESOURCE_BASE}/{segment('celex', celex)}",
                  headers={"Accept-Language": "fra", "Accept": "text/html"},
                  allow_redirects=True, timeout=60)
     if r.status_code != 200:
