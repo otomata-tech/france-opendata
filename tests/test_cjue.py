@@ -1,4 +1,6 @@
 """Texte des décisions CJUE : formats de Cellar, choix multiples et échecs."""
+import json
+
 import pytest
 import requests
 
@@ -66,3 +68,34 @@ def test_echec_de_la_source_leve(statut):
     s = FausseSession({_adresse("62012CJ0383"): (statut, "")})
     with pytest.raises(requests.HTTPError):
         cjue.fetch_text("62012CJ0383", s)
+
+
+class SessionListe:
+    """Rend une même liste SPARQL et garde les requêtes envoyées."""
+
+    def __init__(self, lignes):
+        self.lignes, self.requetes = lignes, []
+
+    def get(self, url, params=None, **_):
+        self.requetes.append(params["query"])
+        r = requests.Response()
+        r.status_code, r.encoding = 200, "utf-8"
+        r._content = json.dumps({"results": {"bindings": [
+            {"celex": {"value": c}, "date": {"value": d}, "type": {"value": f"http://x/{t}"}}
+            for c, d, t in self.lignes]}}).encode()
+        return r
+
+
+def test_liste_en_une_requete_et_sans_doublon():
+    s = SessionListe([("62024TO0658(01)", "2025-04-11", "ORDER"), ("62024CJ0018", "2025-04-10", "JUDG"),
+                      ("62024TO0658(01)", "2025-04-10", "ORDER")])
+    lues = list(cjue.iter_decisions(2025, s, with_text=False))
+    assert [(d["id"], d["date_dec"]) for d in lues] == [
+        ("62024TO0658(01)", "2025-04-11"), ("62024CJ0018", "2025-04-10")]
+    assert len(s.requetes) == 1 and "OFFSET" not in s.requetes[0]
+
+
+def test_liste_coupee_leve(monkeypatch):
+    monkeypatch.setattr(cjue, "MAX_LIGNES", 1)
+    with pytest.raises(RuntimeError, match="coupée"):
+        list(cjue.iter_decisions(2025, SessionListe([("62024CJ0018", "2025-04-10", "JUDG")]), with_text=False))
