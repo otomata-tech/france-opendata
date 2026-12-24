@@ -105,14 +105,20 @@ def fetch_text(celex: str, sess: Optional[requests.Session] = None) -> tuple[str
         versions = _versions(r.text)
         if not versions:
             raise requests.HTTPError("CJUE : réponse 300 sans aucun fichier", response=r)
-        lues = [[_page(sess, url) for url in urls] for urls in versions]
-        return max(((pages[0][0], " ".join(t for _, t in pages)) for pages in lues),
-                   key=lambda v: len(v[1]))
+        lues = [[p for url in urls if (p := _page(sess, url))] for urls in versions]
+        textes = [(pages[0][0], " ".join(t for _, t in pages)) for pages in lues if pages]
+        if not textes:
+            raise requests.HTTPError("CJUE : réponse 300 sans aucun texte", response=r)
+        return max(textes, key=lambda v: len(v[1]))
     return _lire(r)
 
 
-def _page(sess: requests.Session, url: str) -> tuple[str, str]:
-    return _lire(sess.get(url, headers={"Accept": _FORMATS}, timeout=60))
+def _page(sess: requests.Session, url: str) -> Optional[tuple[str, str]]:
+    """Un fichier d'une version ; None pour une image (logo, graphique), listée à côté du texte."""
+    r = sess.get(url, headers={"Accept": _FORMATS}, timeout=60)
+    if r.ok and r.headers.get("Content-Type", "").startswith("image/"):
+        return None
+    return _lire(r)
 
 
 def _lire(r: requests.Response) -> tuple[str, str]:

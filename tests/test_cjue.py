@@ -15,9 +15,10 @@ class FausseSession:
 
     def get(self, url, headers=None, **_):
         self.accept.append(headers["Accept"])
-        statut, corps = self.reponses[url]
+        statut, corps, *type_ = self.reponses[url]
         r = requests.Response()
         r.status_code, r._content, r.encoding, r.url = statut, corps.encode(), "utf-8", url
+        r.headers["Content-Type"] = type_[0] if type_ else "text/html;charset=UTF-8"
         return r
 
 
@@ -42,6 +43,18 @@ def test_choix_multiple_garde_la_version_la_plus_longue():
     })
     assert cjue.fetch_text("62013TJ0412", s) == (
         "complet", "complet ARRÊT DU TRIBUNAL Dispositif et signatures")
+
+
+def test_choix_multiple_ecarte_les_images():
+    liens = "".join(f'<li><a href="{BASE}.02/{f}">x</a></li>' for f in ("DOC_1", "DOC_2"))
+    image = (200, "\x89PNG\x00\x00", "image/png;charset=UTF-8")
+    texte = (200, "<title>arrêt</title><p>ARRÊT DU TRIBUNAL</p>")
+    reponses = {_adresse("62006TJ0215"): (300, f"<html><body>{liens}</body></html>"),
+                f"{BASE}.02/DOC_1": texte, f"{BASE}.02/DOC_2": image}
+    assert cjue.fetch_text("62006TJ0215", FausseSession(reponses)) == (
+        "arrêt", "arrêt ARRÊT DU TRIBUNAL")
+    with pytest.raises(requests.HTTPError):
+        cjue.fetch_text("62006TJ0215", FausseSession({**reponses, f"{BASE}.02/DOC_1": image}))
 
 
 def test_sans_texte_francais():
