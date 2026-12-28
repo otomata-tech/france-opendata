@@ -8,7 +8,8 @@ Authentication:
 """
 
 import base64
-from datetime import datetime, timedelta
+import re
+from datetime import date, datetime, timedelta
 from typing import Optional, Dict, Any, List
 
 import requests
@@ -17,6 +18,7 @@ import os
 
 from . import chemin
 from ._http import DEFAULT_TIMEOUT
+from .erreurs import ParametreInvalide
 
 
 EMPLOYEE_RANGES = [
@@ -37,6 +39,61 @@ EMPLOYEE_RANGES = [
     {'code': '52', 'label': '5 000 à 9 999 salariés', 'min': 5000, 'max': 9999},
     {'code': '53', 'label': '10 000 salariés et plus', 'min': 10000, 'max': None},
 ]
+
+
+def _forme(parametre: str, valeur: str, motif: str, attendu: str) -> str:
+    v = valeur.strip() if isinstance(valeur, str) else ""
+    if not re.fullmatch(motif, v):
+        raise ParametreInvalide(parametre, attendu)
+    return v
+
+
+def _texte(parametre: str, valeur: str) -> str:
+    """Suite de mots entre guillemets ; guillemets et barres inverses reçus deviennent des espaces."""
+    v = " ".join(re.sub(r'["\\]', " ", valeur).split()) if isinstance(valeur, str) else ""
+    if not v:
+        raise ParametreInvalide(parametre, "texte non vide attendu")
+    return f'"{v}"'
+
+
+def _nafs(params: Dict[str, Any]) -> List[str]:
+    codes = [_forme("naf", c, r"[0-9]{2}(\.[0-9]{1,2}[A-Z])?", "code NAF (62.01Z) ou division (62) attendu")
+             for c in params.get("naf_codes") or []]
+    return [f"{c}.*" if len(c) == 2 else c for c in codes]
+
+
+def _categories(cle: str, params: Dict[str, Any]) -> List[str]:
+    return [_forme(cle, c, "[0-9]{4}", "catégorie juridique à 4 chiffres attendue") for c in params.get(cle) or []]
+
+
+def _tranches(params: Dict[str, Any]) -> List[str]:
+    codes = "|".join(t["code"] for t in EMPLOYEE_RANGES)
+    return [_forme("employees", t, codes, f"tranche d'effectif attendue : {codes}")
+            for t in params.get("employee_ranges") or []]
+
+
+def _creation(champ: str, params: Dict[str, Any]) -> List[str]:
+    bornes = []
+    for cle, parametre in (("created_after", "date_min"), ("created_before", "date_max")):
+        valeur = params.get(cle)
+        if valeur:
+            valeur = _forme(parametre, valeur, "[0-9]{4}-[0-9]{2}-[0-9]{2}", "date AAAA-MM-JJ attendue")
+            try:
+                date.fromisoformat(valeur)
+            except ValueError:
+                raise ParametreInvalide(parametre, "date AAAA-MM-JJ attendue") from None
+        bornes.append(valeur or "*")
+    return [] if bornes == ["*", "*"] else [f"{champ}:[{bornes[0]} TO {bornes[1]}]"]
+
+
+def _un_de(champ: str, valeurs: List[str]) -> List[str]:
+    return [f"({' OR '.join(f'{champ}:{v}' for v in valeurs)})"] if valeurs else []
+
+
+def _periode_courante(conditions: List[str]) -> List[str]:
+    """Les conditions vraies ensemble, sur la période sans date de fin. Un `periode()` par
+    condition trouverait aussi un code quitté depuis des années."""
+    return [f"periode({' AND '.join(conditions)} AND -dateFin:*)"] if conditions else []
 
 
 class SireneClient:
@@ -114,101 +171,56 @@ class SireneClient:
         return self._token
 
     def _build_query(self, params: Dict[str, Any]) -> str:
-        """Build Sirene search query string for SIREN endpoint."""
-        conditions = []
-
+        """Requête `q` de /siren : les champs historisés sont lus sur la période courante."""
+        courante = []
         if params.get("active_only", True):
-            conditions.append("periode(etatAdministratifUniteLegale:A)")
+            courante.append("etatAdministratifUniteLegale:A")
+        courante += _un_de("activitePrincipaleUniteLegale", _nafs(params))
+        courante += _un_de("categorieJuridiqueUniteLegale", _categories("legal_categories", params))
+        courante += [f"-categorieJuridiqueUniteLegale:{c}" for c in _categories("exclude_legal", params)]
+        if params.get("name"):
+            courante.append(f"denominationUniteLegale:{_texte('name', params['name'])}")
 
-        naf_codes = params.get("naf_codes", [])
-        if naf_codes:
-            naf_q = []
-            for code in naf_codes:
-                if len(code) == 2 and code.isdigit():
-                    naf_q.append(f"periode(activitePrincipaleUniteLegale:{code}.*)")
-                else:
-                    naf_q.append(f"periode(activitePrincipaleUniteLegale:{code})")
-            conditions.append(f"({' OR '.join(naf_q)})")
-
-        emp_ranges = params.get("employee_ranges")
-        if emp_ranges:
-            emp_q = " OR ".join([f"trancheEffectifsUniteLegale:{r}" for r in emp_ranges])
-            conditions.append(f"({emp_q})")
-
-        legal_cats = params.get("legal_categories", [])
-        if legal_cats:
-            cat_q = " OR ".join([f"periode(categorieJuridiqueUniteLegale:{c})" for c in legal_cats])
-            conditions.append(f"({cat_q})")
-
-        date_min = params.get("created_after")
-        date_max = params.get("created_before")
-        if date_min or date_max:
-            if date_min and date_max:
-                conditions.append(f"dateCreationUniteLegale:[{date_min} TO {date_max}]")
-            elif date_min:
-                conditions.append(f"dateCreationUniteLegale:[{date_min} TO *]")
-            elif date_max:
-                conditions.append(f"dateCreationUniteLegale:[* TO {date_max}]")
-
+        conditions = _periode_courante(courante)
+        conditions += _un_de("trancheEffectifsUniteLegale", _tranches(params))
+        conditions += _creation("dateCreationUniteLegale", params)
         return " AND ".join(conditions)
 
     def _build_siret_query(self, params: Dict[str, Any]) -> str:
-        """Build Sirene search query string for SIRET endpoint.
-
-        Periodic fields (NAF, status, employees, legal category, dates)
-        must be wrapped in periode() on the SIRET endpoint.
-        """
-        conditions = []
-
+        """Requête `q` de /siret. Seuls l'état et l'activité de l'établissement y sont
+        historisés : l'API refuse (400) `periode()` autour des autres champs."""
+        courante = []
         if params.get("active_only", True):
-            conditions.append("periode(etatAdministratifEtablissement:A)")
+            courante.append("etatAdministratifEtablissement:A")
+        courante += _un_de("activitePrincipaleEtablissement", _nafs(params))
 
+        conditions = _periode_courante(courante)
         if params.get("headquarters_only", False):
             conditions.append("etablissementSiege:true")
-
-        naf_codes = params.get("naf_codes", [])
-        if naf_codes:
-            naf_q = []
-            for code in naf_codes:
-                if len(code) == 2 and code.isdigit():
-                    naf_q.append(f"periode(activitePrincipaleEtablissement:{code}.*)")
-                else:
-                    naf_q.append(f"periode(activitePrincipaleEtablissement:{code})")
-            conditions.append(f"({' OR '.join(naf_q)})")
-
-        emp_ranges = params.get("employee_ranges")
-        if emp_ranges:
-            emp_q = " OR ".join([f"periode(trancheEffectifsEtablissement:{r})" for r in emp_ranges])
-            conditions.append(f"({emp_q})")
-
-        legal_cats = params.get("legal_categories", [])
-        if legal_cats:
-            cat_q = " OR ".join([f"periode(uniteLegale.categorieJuridiqueUniteLegale:{c})" for c in legal_cats])
-            conditions.append(f"({cat_q})")
-
-        postal_code = params.get("postal_code")
-        if postal_code:
-            conditions.append(f"codePostalEtablissement:{postal_code}")
-
-        city = params.get("city")
-        if city:
-            conditions.append(f"libelleCommuneEtablissement:{city.upper()}")
-
-        name = params.get("name")
-        if name:
-            conditions.append(f"uniteLegale.denominationUniteLegale:*{name}*")
-
-        date_min = params.get("created_after")
-        date_max = params.get("created_before")
-        if date_min or date_max:
-            if date_min and date_max:
-                conditions.append(f"periode(dateCreationEtablissement:[{date_min} TO {date_max}])")
-            elif date_min:
-                conditions.append(f"periode(dateCreationEtablissement:[{date_min} TO *])")
-            elif date_max:
-                conditions.append(f"periode(dateCreationEtablissement:[* TO {date_max}])")
-
+        conditions += _un_de("trancheEffectifsEtablissement", _tranches(params))
+        conditions += _un_de("categorieJuridiqueUniteLegale", _categories("legal_categories", params))
+        if params.get("postal_code"):
+            conditions.append(f"codePostalEtablissement:{_forme('postal_code', params['postal_code'], '[0-9]{5}', '5 chiffres attendus')}")
+        if params.get("city"):
+            conditions.append(f"libelleCommuneEtablissement:{_texte('city', params['city']).upper()}")
+        if params.get("name"):
+            conditions.append(f"denominationUniteLegale:{_texte('name', params['name'])}")
+        conditions += _creation("dateCreationEtablissement", params)
         return " AND ".join(conditions)
+
+    def _chercher(self, ressource: str, liste: str, params: Dict[str, Any]) -> Dict[str, Any]:
+        """Une recherche. L'API répond 404 quand rien ne correspond : liste vide ici."""
+        resp = requests.get(
+            f"{self.BASE_URL}/{ressource}",
+            params=params,
+            headers=self._get_headers(),
+            timeout=self.timeout,
+        )
+        if resp.status_code == 404 and "Aucun élément trouvé" in resp.text:
+            return {"header": {"total": 0, "debut": params.get("debut", 0), "nombre": 0}, liste: []}
+        if not resp.ok:
+            raise Exception(f"API error: {resp.status_code} {resp.text}")
+        return resp.json()
 
     def search(
         self,
@@ -228,13 +240,13 @@ class SireneClient:
         Search companies (unités légales).
 
         Args:
-            naf: List of NAF codes (e.g. ['62.01Z', '62'])
+            naf: List of current NAF codes or divisions (e.g. ['62.01Z', '62'])
             employees: List of employee range codes (e.g. ['11', '12'])
             legal_categories: List of legal category codes
             exclude_legal: List of legal category codes to exclude
             date_min: Created after (YYYY-MM-DD)
             date_max: Created before (YYYY-MM-DD)
-            name: Company name filter
+            name: Consecutive words of the company name
             active_only: Only active companies (default True)
             limit: Max results (default 20)
             offset: Pagination offset
@@ -248,6 +260,8 @@ class SireneClient:
             naf = params.get("naf_codes") or params.get("naf", naf)
             employees = params.get("employee_ranges") or params.get("employees", employees)
             legal_categories = params.get("legal_categories", legal_categories)
+            exclude_legal = params.get("exclude_legal", exclude_legal)
+            name = params.get("name", name)
             date_min = params.get("created_after") or params.get("date_min", date_min)
             date_max = params.get("created_before") or params.get("date_max", date_max)
             active_only = params.get("active_only", active_only)
@@ -258,6 +272,8 @@ class SireneClient:
             "naf_codes": naf or [],
             "employee_ranges": employees,
             "legal_categories": legal_categories or [],
+            "exclude_legal": exclude_legal or [],
+            "name": name,
             "created_after": date_min,
             "created_before": date_max,
             "active_only": active_only,
@@ -280,17 +296,7 @@ class SireneClient:
             "nomUniteLegale", "prenom1UniteLegale", "categorieEntreprise"
         ])
 
-        resp = requests.get(
-            f"{self.BASE_URL}/siren",
-            params=query_params,
-            headers=self._get_headers(),
-            timeout=self.timeout,
-        )
-
-        if not resp.ok:
-            raise Exception(f"API error: {resp.status_code} {resp.text}")
-
-        return resp.json()
+        return self._chercher("siren", "unitesLegales", query_params)
 
     def get_by_siren(self, siren: str) -> Dict[str, Any]:
         """
@@ -326,21 +332,11 @@ class SireneClient:
         Returns:
             List of establishments
         """
-        query = f"siren:{chemin.siren(siren)}"
+        conditions = [f"siren:{chemin.siren(siren)}"]
         if active_only:
-            query += " AND etatAdministratifEtablissement:A"
-
-        resp = requests.get(
-            f"{self.BASE_URL}/siret",
-            params={"q": query, "nombre": 1000},
-            headers=self._get_headers(),
-            timeout=self.timeout,
-        )
-
-        if not resp.ok:
-            raise Exception(f"API error: {resp.status_code} {resp.text}")
-
-        return resp.json().get("etablissements", [])
+            conditions += _periode_courante(["etatAdministratifEtablissement:A"])
+        return self._chercher("siret", "etablissements",
+                              {"q": " AND ".join(conditions), "nombre": 1000})["etablissements"]
 
     def search_siret(
         self,
@@ -361,12 +357,12 @@ class SireneClient:
         Search establishments (SIRET) with location filters.
 
         Args:
-            naf: List of NAF codes
+            naf: List of current NAF codes or divisions
             employees: List of employee range codes
             legal_categories: List of legal category codes
             postal_code: Postal code filter
-            city: City name filter
-            name: Company name filter
+            city: Consecutive words of the city name (PARIS also finds PARIS 11)
+            name: Consecutive words of the company name
             date_min: Created after (YYYY-MM-DD)
             date_max: Created before (YYYY-MM-DD)
             active_only: Only active establishments
@@ -399,17 +395,7 @@ class SireneClient:
         if offset:
             query_params["debut"] = offset
 
-        resp = requests.get(
-            f"{self.BASE_URL}/siret",
-            params=query_params,
-            headers=self._get_headers(),
-            timeout=self.timeout,
-        )
-
-        if not resp.ok:
-            raise Exception(f"API error: {resp.status_code} {resp.text}")
-
-        return resp.json()
+        return self._chercher("siret", "etablissements", query_params)
 
     def get_siret(self, siret: str) -> Dict[str, Any]:
         """
