@@ -25,6 +25,7 @@ portent le prénom en tête. Une vigilance ne masque jamais une correspondance.
 """
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from datetime import datetime, timedelta
@@ -36,6 +37,12 @@ URL = "https://gels-avoirs.dgtresor.gouv.fr/ApiPublic/api/v1/publication/dernier
 PAGE = "https://gels-avoirs.dgtresor.gouv.fr/"
 PRODUCTEUR = "Direction générale du Trésor"
 
+#: La copie que le ministère publie sur son portail de données (éditeur : DG Trésor),
+#: rafraîchie chaque semaine d'après sa fiche. Elle sert quand le site du registre ne répond pas.
+COPIE_URL = "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/registre-national-des-gels"
+COPIE_FICHIER = COPIE_URL + "/exports/json"
+COPIE_PAGE = "https://data.economie.gouv.fr/explore/dataset/registre-national-des-gels/"
+
 #: Le registre compte quelques milliers d'inscrits (7 394 au 16/10/2026) : en dessous de
 #: ce seuil, il est tronqué.
 INSCRITS_MIN = 1_000
@@ -44,6 +51,11 @@ GARDE = timedelta(hours=6)
 #: Une copie que la source n'a pas confirmée depuis `2 × GARDE` ne sert que si sa
 #: publication a moins de sept jours ; au-delà, le contrôle est impossible.
 PUBLICATION_MAX = timedelta(days=7)
+#: Pour la copie du ministère : son dernier traitement date de moins d'une semaine (son
+#: rythme annoncé), et ses données de moins de trente jours. Le registre change plusieurs
+#: fois par mois : au-delà, la copie elle-même n'est plus alimentée.
+COPIE_TRAITEMENT_MAX = timedelta(days=7)
+COPIE_PUBLICATION_MAX = timedelta(days=30)
 
 
 class RegistreInvalide(ValueError):
@@ -72,6 +84,26 @@ def publication(registre: dict) -> datetime:
     `fromisoformat` refuse avant Python 3.11 : ramenées à six."""
     brut = re.sub(r"(\.\d{6})\d+", r"\1", registre["Publications"]["DatePublication"])
     return datetime.fromisoformat(brut)
+
+
+def registre_de_copie(fiche_jeu: dict, lignes: Any) -> tuple[dict, datetime]:
+    """La copie du ministère ramenée à la forme du registre, et la date de son dernier
+    traitement. Lève `RegistreInvalide` si elle est incomplète ou d'une autre forme."""
+    try:
+        meta = fiche_jeu["metas"]["default"]
+        attendu, modifie = meta["records_count"], meta["modified"]
+        traite_le = datetime.fromisoformat(meta["data_processed"])
+        if len(lignes) != attendu:
+            raise RegistreInvalide(
+                f"copie du registre des gels d'avoirs incomplète : {len(lignes)} inscrits sur {attendu}")
+        registre = {"Publications": {"DatePublication": modifie, "PublicationDetail": [{
+            "IdRegistre": x["idregistre"], "Nature": x["nature"], "Nom": x["nom"],
+            "RegistreDetail": json.loads(x["registredetail"])} for x in lignes]}}
+    except RegistreInvalide:
+        raise
+    except (KeyError, TypeError, ValueError) as e:
+        raise RegistreInvalide(f"copie du registre des gels d'avoirs mal formée ({type(e).__name__})") from e
+    return valider(registre), traite_le
 
 
 def _valeurs(inscrit: dict, type_champ: str, cle: str) -> list[str]:
@@ -188,7 +220,8 @@ def controler(lignes: list[dict], nom: str, prenom: Optional[str] = None,
     }
 
 
-def verifier_fraicheur(publie_le: datetime, verifie_le: datetime, maintenant: datetime) -> None:
+def verifier_fraicheur(publie_le: datetime, verifie_le: datetime, maintenant: datetime,
+                       copie: bool = False) -> None:
     """Lève `RegistreInvalide` si une copie gardée ne permet plus de conclure.
 
     `verifie_le` = la dernière lecture réussie de la source (qui a confirmé que cette
@@ -196,7 +229,17 @@ def verifier_fraicheur(publie_le: datetime, verifie_le: datetime, maintenant: da
     EST le registre en vigueur, quelle que soit sa date de publication. Au-delà, la
     source ne répond plus : la copie ne sert que si sa publication a moins de
     `PUBLICATION_MAX`.
+
+    `copie` : les lignes viennent de la copie du ministère, `verifie_le` est la date de
+    son dernier traitement ; elle a ses propres bornes (`COPIE_*_MAX`).
     """
+    if copie:
+        if (maintenant - verifie_le < COPIE_TRAITEMENT_MAX
+                and maintenant - publie_le < COPIE_PUBLICATION_MAX):
+            return
+        raise RegistreInvalide(
+            f"copie du registre des gels d'avoirs trop ancienne : données du "
+            f"{publie_le.date().isoformat()}, traitées le {verifie_le.date().isoformat()}")
     if maintenant - verifie_le <= 2 * GARDE:
         return
     if maintenant - publie_le < PUBLICATION_MAX:
