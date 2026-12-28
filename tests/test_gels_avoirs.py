@@ -2,6 +2,7 @@
 
 Offline : `gels_avoirs` est pur ; le registre est fabriqué ici, à la forme de la source.
 """
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -203,3 +204,46 @@ def test_source_muette_mais_publication_recente_sert():
 def test_source_muette_et_publication_ancienne_leve():
     with pytest.raises(g.RegistreInvalide, match="trop ancien"):
         g.verifier_fraicheur(MAINTENANT - timedelta(days=8), MAINTENANT - timedelta(days=2), MAINTENANT)
+
+
+# --- la copie du ministère ----------------------------------------------------
+
+def _copie(n=None, **meta):
+    lignes = [{"idregistre": i["IdRegistre"], "nature": i["Nature"], "nom": i["Nom"],
+               "registredetail": json.dumps(i["RegistreDetail"])}
+              for i in _registre()["Publications"]["PublicationDetail"]]
+    defaut = {"records_count": len(lignes) if n is None else n,
+              "modified": "2026-12-17T14:32:22+00:00",
+              "data_processed": "2026-12-28T13:19:02.220000+00:00", **meta}
+    return {"metas": {"default": defaut}}, lignes
+
+
+def test_la_copie_du_ministere_rend_les_memes_lignes_que_le_registre(lignes):
+    registre, traite_le = g.registre_de_copie(*_copie())
+    assert g.inscrits(registre) == lignes
+    assert g.publication(registre).date().isoformat() == "2026-12-17"
+    assert traite_le.date().isoformat() == "2026-12-28"
+
+
+def test_une_copie_incomplete_ou_mal_formee_leve():
+    with pytest.raises(g.RegistreInvalide, match="incomplète"):
+        g.registre_de_copie(*_copie(n=9_999))
+    with pytest.raises(g.RegistreInvalide, match="mal formée"):
+        g.registre_de_copie({"metas": {}}, [])
+    fiche, lignes = _copie()
+    lignes[0]["registredetail"] = "[{"
+    with pytest.raises(g.RegistreInvalide, match="mal formée"):
+        g.registre_de_copie(fiche, lignes)
+    with pytest.raises(g.RegistreInvalide, match="mal formée"):
+        g.registre_de_copie(_copie(data_processed=None)[0], _copie()[1])
+
+
+@pytest.mark.parametrize("publie, traite, sert", [(11, 1, True), (11, 8, False), (31, 1, False)])
+def test_la_copie_ne_sert_que_traitee_dans_la_semaine_et_alimentee_dans_le_mois(publie, traite, sert):
+    maintenant = datetime(2026, 12, 29, tzinfo=timezone.utc)
+    args = (maintenant - timedelta(days=publie), maintenant - timedelta(days=traite), maintenant)
+    if sert:
+        g.verifier_fraicheur(*args, copie=True)
+    else:
+        with pytest.raises(g.RegistreInvalide, match="copie"):
+            g.verifier_fraicheur(*args, copie=True)
